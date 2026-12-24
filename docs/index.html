@@ -522,6 +522,15 @@
         overflow-wrap: anywhere;
       }
     }
+  
+    #voice {background:white;border-radius:18px;padding:16px;margin:14px 0;display:grid;gap:12px}
+    #voice label {display:grid;grid-template-columns:5em 1fr 4em;align-items:center;gap:6px}
+    #voice input {width:100%;min-width:0;accent-color:#087968}
+    #voice div {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    #voice button {padding:10px 14px}
+    #record {color:#a32839;background:#ffe9ed}
+    #speak {background:#10655c;color:white}
+    #voice output {font-variant-numeric:tabular-nums}
   </style>
   <main>
     <header>
@@ -575,6 +584,14 @@
     <button id="stop">
       ■　停止　<span class="shortcut">（スペースキー）</span>
     </button>
+    <div id="voice">
+      <div><strong>ボイス</strong><button id="record">● 録音開始</button><output id="duration">0.0 / 3.0 秒</output></div>
+      <label>声の高さ<input id="pitch" type="range" min=".5" max="2" step=".05" value="1"><output></output></label>
+      <label>再生速度<input id="speed" type="range" min=".5" max="2" step=".05" value="1"><output></output></label>
+      <div><button id="listen" disabled>▶ 試聴</button><button id="speak" disabled>フォロに喋らせる</button><button id="cancelVoice" disabled>中止</button></div>
+      <small id="voiceStatus" role="status">録音と試聴は接続前でも使えます。</small>
+      <small id="voiceHelp"></small>
+    </div>
     <footer>
       <button id="install">ホーム画面に追加</button
       ><span id="installHint" hidden></span>
@@ -582,5 +599,6 @@
       ><small>本体の A または B でも停止</small>
     </footer>
   </main>
-  <script src="./panel.js?v=3"></script>
+  <script src="./voice.js?v=4"></script>
+  <script src="./panel.js?v=4"></script>
 </html>
