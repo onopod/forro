@@ -33,6 +33,9 @@ let command = "S",
   connected = false,
   playing = null,
   pointer = null,
+  turnPointer = null,
+  walk = 0,
+  turn = 0,
   muted = false;
 const keys = new Set();
 let startRequested = false;
@@ -71,9 +74,10 @@ byId("follow").onclick = () => {
 };
 function controls() {
   voice.update(connected, muted);
+  byId("turnPad").setAttribute("aria-disabled", !connected);
   pad.setAttribute("aria-disabled", !connected);
   document
-    .querySelectorAll("#cross button,#actions button")
+    .querySelectorAll("#cross button,#actions button,#turnButtons button")
     .forEach((button) => {
       button.disabled = !connected;
     });
@@ -92,7 +96,9 @@ function halt() {
   startRequested = false;
   command = "S";
   keys.clear();
-  pointer = null;
+  pointer = turnPointer = null;
+  walk = turn = 0;
+  byId("turnStick").style.left = "50%";
   playing = null;
   stick.style.left = stick.style.top = "50%";
   document
@@ -120,37 +126,64 @@ for (const [name, icon, steps] of actions) {
   };
   byId("actions").append(button);
 }
-function drive(x, y) {
-  const ratio = 36 / Math.max(1, Math.hypot(x, y));
-  stick.style.left = 50 + x * ratio + "%";
-  stick.style.top = 50 + y * ratio + "%";
-  command =
-    Math.hypot(x, y) < 0.23
-      ? "S"
-      : "RcBzLqFe"[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8];
+// Each thumb owns one axis. Releasing one leaves the other active.
+function combine() {
+  const y =
+    pointer !== null
+      ? walk
+      : Number(keys.has("ArrowDown")) - Number(keys.has("ArrowUp"));
+  const x =
+    turnPointer !== null
+      ? turn
+      : Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
+  command = ["qFe", "LSR", "zBc"][y + 1][x + 1];
+  stick.style.top = 50 + 30 * y + "%";
+  byId("turnStick").style.left = 50 + 30 * x + "%";
 }
-function drag(event) {
-  if (pointer !== event.pointerId) return;
-  const rect = pad.getBoundingClientRect();
-  drive(
-    ((event.clientX - rect.left) * 2) / rect.width - 1,
-    ((event.clientY - rect.top) * 2) / rect.height - 1,
-  );
+function bindAxis(element, horizontal, fixed) {
+  function update(event) {
+    if ((horizontal ? turnPointer : pointer) !== event.pointerId) return;
+    const r = element.getBoundingClientRect();
+    const position = horizontal
+      ? (event.clientX - r.left) / r.width
+      : (event.clientY - r.top) / r.height;
+    const value = fixed ?? (position < 0.385 ? -1 : position > 0.615 ? 1 : 0);
+    if (horizontal) turn = value;
+    else walk = value;
+    combine();
+  }
+  element.onpointerdown = (event) => {
+    if (!connected || event.button !== 0) return;
+    if ((horizontal ? turnPointer : pointer) !== null) return;
+    if (voice.busy || playing) halt();
+    event.preventDefault();
+    element.setPointerCapture(event.pointerId);
+    if (horizontal) turnPointer = event.pointerId;
+    else pointer = event.pointerId;
+    if (fixed !== undefined) element.classList.add("active");
+    update(event);
+  };
+  element.onpointermove = update;
+  element.onpointerup =
+    element.onpointercancel =
+    element.onlostpointercapture =
+      (event) => {
+        if ((horizontal ? turnPointer : pointer) !== event.pointerId) return;
+        if (horizontal) {
+          turnPointer = null;
+          turn = 0;
+        } else {
+          pointer = null;
+          walk = 0;
+        }
+        element.classList.remove("active");
+        combine();
+      };
 }
-pad.onpointerdown = (event) => {
-  halt();
-  if (!connected) return;
-  pointer = event.pointerId;
-  pad.setPointerCapture(pointer);
-  drag(event);
-};
-pad.onpointermove = drag;
-pad.onpointerup =
-  pad.onpointercancel =
-  pad.onlostpointercapture =
-    (event) => {
-      if (pointer === event.pointerId) halt();
-    };
+bindAxis(pad, false);
+bindAxis(byId("turnPad"), true);
+bindAxis(byId("leftTurn"), true, -1);
+bindAxis(byId("rightTurn"), true, 1);
 function keyboard(event) {
   if (["Space", "Escape"].includes(event.code)) {
     event.preventDefault();
@@ -162,36 +195,43 @@ function keyboard(event) {
   event.preventDefault();
   if (event.repeat) return;
   if (event.type === "keydown") {
-    if (voice.busy || playing || pointer !== null) halt();
+    if (voice.busy || playing) halt();
     keys.add(event.code);
   } else if (!keys.delete(event.code)) return;
-  drive(
-    keys.has("ArrowRight") - keys.has("ArrowLeft"),
-    keys.has("ArrowDown") - keys.has("ArrowUp"),
-  );
+  combine();
 }
 window.onkeydown = window.onkeyup = keyboard;
 window.onblur = halt;
 document.onvisibilitychange = halt;
-byId("stop").onclick = halt;
-
-// 方向ボタンを押している間だけ送信する。
+byId("stop").onpointerdown = byId("stop").onclick = halt;
 for (const [index, symbol] of [..."↖↑↗←■→↙↓↘"].entries()) {
   const key = "qFeLSRzBc"[index];
   const button = document.createElement("button");
   button.textContent = symbol;
   button.setAttribute("aria-label", key === "S" ? "停止" : labels[key]);
-  button.onpointerdown = (event) => {
-    halt();
-    if (!connected) return;
-    button.setPointerCapture(event.pointerId);
-    button.classList.add("active");
-    drive((index % 3) - 1, Math.floor(index / 3) - 1);
-  };
-  button.onlostpointercapture =
-    button.onpointerup =
-    button.onpointercancel =
-      halt;
+  const x = (index % 3) - 1,
+    y = Math.floor(index / 3) - 1;
+  if (!x && !y) button.onpointerdown = halt;
+  else if (!x || !y) bindAxis(button, !!x, x || y);
+  else {
+    button.onpointerdown = (event) => {
+      if (!connected || pointer !== null || turnPointer !== null) return;
+      if (voice.busy || playing) halt();
+      button.setPointerCapture(event.pointerId);
+      pointer = turnPointer = event.pointerId;
+      walk = y;
+      turn = x;
+      button.classList.add("active");
+      combine();
+    };
+    button.onlostpointercapture =
+      button.onpointerup =
+      button.onpointercancel =
+        (event) => {
+          if (pointer === event.pointerId && turnPointer === event.pointerId)
+            halt();
+        };
+  }
   byId("cross").append(button);
 }
 controls();
@@ -302,7 +342,7 @@ connect.onclick = async () => {
         byId("status").textContent = connected ? "● 操作可能" : "● 接続済み";
         byId("motion").textContent = description;
         tip.textContent = connected
-          ? "方向キーは押している間だけ移動します。エモートはワンクリックで再生します。"
+          ? "左手で前後に移動、右手で体を左右に回転。両手で同時に操作できます。"
           : state === "!"
             ? "本体で停止しました。ボタンを離し、画面の「操作開始」を押してください。"
             : "接続できました。右の「操作開始」を押してください。";
