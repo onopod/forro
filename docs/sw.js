@@ -1,8 +1,8 @@
-const cacheName = "forro-panel-v4";
+const cacheName = "forro-panel-v5";
 const assets = [
   "./",
   "./index.html",
-  "./panel.js?v=4",
+  "./panel.js?v=5", "./voice.js?v=5",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

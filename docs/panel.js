@@ -73,6 +73,7 @@ byId("follow").onclick = () => {
   if (following) logBox.scrollTop = logBox.scrollHeight;
 };
 function controls() {
+  voice.update(connected, muted);
   byId("turnPad").setAttribute("aria-disabled", !connected);
   pad.setAttribute("aria-disabled", !connected);
   document
@@ -91,6 +92,7 @@ startButton.onclick = () => {
   log("操作", "操作開始");
 };
 function halt() {
+  voice.cancel();
   startRequested = false;
   command = "S";
   keys.clear();
@@ -153,7 +155,7 @@ function bindAxis(element, horizontal, fixed) {
   element.onpointerdown = (event) => {
     if (!connected || event.button !== 0) return;
     if ((horizontal ? turnPointer : pointer) !== null) return;
-    if (playing) halt();
+    if (voice.busy || playing) halt();
     event.preventDefault();
     element.setPointerCapture(event.pointerId);
     if (horizontal) turnPointer = event.pointerId;
@@ -188,12 +190,12 @@ function keyboard(event) {
     halt();
     return;
   }
-  if (event.target === logBox || !event.code.startsWith("Arrow") || !connected)
-    return;
+  if (event.target === logBox || event.target.type === "range") return;
+  if (!event.code.startsWith("Arrow") || !connected) return;
   event.preventDefault();
   if (event.repeat) return;
   if (event.type === "keydown") {
-    if (playing) halt();
+    if (voice.busy || playing) halt();
     keys.add(event.code);
   } else if (!keys.delete(event.code)) return;
   combine();
@@ -214,7 +216,7 @@ for (const [index, symbol] of [..."↖↑↗←■→↙↓↘"].entries()) {
   else {
     button.onpointerdown = (event) => {
       if (!connected || pointer !== null || turnPointer !== null) return;
-      if (playing) halt();
+      if (voice.busy || playing) halt();
       button.setPointerCapture(event.pointerId);
       pointer = turnPointer = event.pointerId;
       walk = y;
@@ -241,6 +243,7 @@ let device,
   session = 0;
 function disconnect(message) {
   session++;
+  voice.attach(null);
   halt();
   connected = false;
   if (device?.gatt.connected) device.gatt.disconnect();
@@ -287,7 +290,10 @@ connect.onclick = async () => {
     const input = await remote.getCharacteristic(
       service.replace("2000", "2002"),
     );
+    const channel = await remote.getCharacteristic(service.replace("2000","2003"))
+      .catch(error => { if (error.name !== "NotFoundError") throw error; return null; });
     if (id !== session) return;
+    voice.attach(channel);
     connect.disabled = false;
     connect.textContent = "切断";
     log("接続", device.name || "FOLO-1DC6");
@@ -303,6 +309,11 @@ connect.onclick = async () => {
         if (!command) halt();
       }
       try {
+        if (voice.busy) {
+          await voice.step(output,input);
+          if (id === session) setTimeout(tick, 0);
+          return;
+        }
         const tx = startRequested
           ? "A0"
           : command + (playing && !muted ? "1" : "0");
