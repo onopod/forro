@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FOLO | 操作パネル</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #eff2ed;
+      color: #163636;
+      font:
+        16px system-ui,
+        "Yu Gothic UI",
+        sans-serif;
+    }
+    main {
+      width: min(860px, 94%);
+      margin: 5vh auto;
+    }
+    header,
+    article,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    h1 {
+      letter-spacing: 0.08em;
+      margin: 0;
+      font-size: 30px;
+    }
+    small {
+      font-size: 13px;
+      color: #526663;
+    }
+    #status {
+      margin-left: auto;
+      font-weight: bold;
+    }
+    button {
+      font: inherit;
+      font-weight: bold;
+      color: inherit;
+      border: 1px solid #cddbd6;
+      background: white;
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      background: #d5f6c3;
+      border-color: #71b57e;
+    }
+    button:active {
+      transform: scale(0.98);
+    }
+    article {
+      align-items: stretch;
+    }
+    section {
+      background: white;
+      flex: 1;
+      padding: 24px;
+      border-radius: 24px;
+      box-shadow: 0 6px 30px #20423309;
+    }
+    h2 {
+      margin: 0 0 16px;
+      font-size: 19px;
+    }
+    #pad {
+      width: min(290px, 68vw);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, #355554 42%, #183c3b 43%);
+      margin: 12px auto;
+      position: relative;
+      touch-action: none;
+      user-select: none;
+      color: #d5f6c3;
+      font-size: 24px;
+      cursor: grab;
+    }
+    #pad > * {
+      position: absolute;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    #stick {
+      left: 50%;
+      top: 50%;
+      border-radius: 50%;
+      background: #b9ef88;
+      width: 31%;
+      height: 31%;
+      box-shadow:
+        0 7px 0 #72a85c,
+        0 12px 20px #0005;
+      display: grid;
+      place-items: center;
+      color: #254836;
+    }
+    #actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    #actions button {
+      min-height: 76px;
+    }
+    b {
+      display: block;
+      font-size: 26px;
+    }
+    p {
+      margin: 14px 0 0;
+      text-align: center;
+    }
+    #stop {
+      background: #b52c32;
+      color: white;
+      width: 100%;
+      margin-top: 16px;
+      font-size: 20px;
+    }
+    footer {
+      justify-content: space-between;
+      margin: 18px 4px;
+    }
+    @media (max-width: 680px) {
+      article {
+        flex-direction: column;
+      }
+      header {
+        gap: 8px;
+      }
+      section {
+        padding: 16px;
+      }
+      #actions button {
+        min-height: 60px;
+      }
+      header small {
+        display: none;
+      }
+      #stop {
+        position: sticky;
+        bottom: 10px;
+      }
+    }
+
+    header {
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    #connect,
+    label {
+      background: #174840;
+      color: white;
+      padding: 12px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    #setup {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+    label {
+      white-space: nowrap;
+      padding: 8px 12px;
+    }
+    #actions button {
+      min-height: 64px;
+      padding: 7px;
+    }
+    #cross {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin: 14px auto;
+      width: min(290px, 70vw);
+    }
+    #cross button {
+      touch-action: none;
+      font-size: 22px;
+      padding: 9px;
+      user-select: none;
+    }
+    #pad {
+      width: min(215px, 58vw);
+    }
+    main {
+      margin: 2vh auto;
+    }
+    #stop {
+      position: sticky;
+      bottom: 8px;
+    }
+    @media (max-width: 680px) {
+      header {
+        gap: 6px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      #status {
+        font-size: 12px;
+      }
+      #connect,
+      #sound {
+        font-size: 13px;
+        padding: 8px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>FOLO</h1>
+      <small>FOLO-1DC6</small><span id="status">未接続</span
+      ><button id="connect">Bluetooth 接続</button
+      ><button id="sound">音 ON</button>
+    </header>
+    <div id="setup">
+      <span id="tip"
+        >「Bluetooth 接続」を押して FOLO-1DC6 を選び、本体の A
+        ボタンを押してください。</span
+      >
+    </div>
+    <article>
+      <section>
+        <h2>ジョイスティック</h2>
+        <div id="pad">
+          <span style="left: 50%; top: 11%">↑</span
+          ><span style="left: 50%; top: 89%">↓</span
+          ><span style="left: 11%; top: 50%">←</span
+          ><span style="left: 89%; top: 50%">→</span>
+          <div id="stick">••</div>
+        </div>
+        <div id="cross"></div>
+        <p><strong id="motion">待機中</strong></p>
+        <p><small>ドラッグか矢印キーで操作。離すと停止します。</small></p>
+      </section>
+      <section>
+        <h2>エモート</h2>
+        <div id="actions"></div>
+        <p>
+          <small
+            >ハートとウインクは顔だけ変わります。<br />効果音はフォロ本体から鳴ります。</small
+          >
+        </p>
+      </section>
+    </article>
+    <button id="stop">■　停止　（スペースキー）</button>
+    <footer>
+      <small>電池を入れ、床に置いて電源を入れてください。</small
+      ><small>本体の A または B でも停止</small>
+    </footer>
+  </main>
+  <script src="./panel.js"></script>
+</html>
