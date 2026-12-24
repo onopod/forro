@@ -220,7 +220,7 @@ connect.onclick = async () => {
   if (device) return disconnect("切断しました。");
   if (!navigator.bluetooth) {
     tip.textContent =
-      "Windows の Chrome または Edge でこのページを開いてください。";
+      "Bluetooth に対応した Android 版 Chrome またはパソコンの Chrome・Edge で開いてください。";
     return;
   }
   connect.disabled = true;
@@ -319,3 +319,55 @@ connect.onclick = async () => {
   }
 };
 window.addEventListener("pagehide", () => disconnect("切断しました。"));
+
+const portrait = matchMedia("(max-width:680px)");
+function placeLog() {
+  const target = portrait.matches
+    ? byId("mobileLog")
+    : byId("actions").parentElement;
+  target.append(byId("logbar"), logBox);
+  byId("actions").lastElementChild.lastChild.textContent = portrait.matches
+    ? "あいうえお"
+    : "あいうえお（実験）";
+  if (following) logBox.scrollTop = logBox.scrollHeight;
+}
+placeLog();
+portrait.addEventListener("change", placeLog);
+byId("switchPad").onclick = () => {
+  halt();
+  const cross = byId("cross").classList.toggle("visible");
+  pad.classList.toggle("hidden", cross);
+  byId("switchPad").textContent = cross ? "スティックに変更" : "十字キーに変更";
+};
+const install = byId("install");
+const hint = byId("installHint");
+let installEvent;
+if (matchMedia("(display-mode: standalone)").matches || navigator.standalone)
+  install.hidden = true;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installEvent = event;
+  install.textContent = "アプリをインストール";
+});
+window.addEventListener("appinstalled", () => {
+  install.hidden = true;
+  hint.hidden = true;
+});
+install.onclick = async () => {
+  halt();
+  if (installEvent) {
+    const prompt = installEvent;
+    installEvent = null;
+    await prompt.prompt();
+    return;
+  }
+  hint.hidden = !hint.hidden;
+  hint.textContent = /iPhone|iPad/.test(navigator.userAgent)
+    ? "Safari の共有からホーム画面に追加できます。Safari では Bluetooth 操作は使えません。"
+    : "Chrome のメニューから「ホーム画面に追加」または「アプリをインストール」を選んでください。";
+};
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker
+    .register("./sw.js")
+    .catch((error) => log("エラー", error.message));
+}

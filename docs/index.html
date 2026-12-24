@@ -1,7 +1,14 @@
 <!doctype html>
 <html lang="ja">
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#163c3b" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" href="./icon-192.png" />
   <title>FOLO | 操作パネル</title>
   <style>
     * {
@@ -300,6 +307,221 @@
     #setup {
       gap: 10px;
     }
+
+    #switchPad {
+      display: none;
+    }
+    button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #install {
+      padding: 8px;
+      font-size: 13px;
+    }
+    #installHint {
+      font-size: 13px;
+    }
+    @media (max-width: 680px) {
+      html {
+        overscroll-behavior: none;
+      }
+      main {
+        width: 100%;
+        padding: max(8px, env(safe-area-inset-top)) 10px
+          max(10px, env(safe-area-inset-bottom));
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: 100svh;
+        gap: 8px;
+      }
+      header {
+        margin: 0;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      #status {
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      #setup {
+        margin: 0;
+        font-size: 12px;
+        padding: 8px 10px;
+        min-height: 58px;
+      }
+      #connect,
+      #sound,
+      #arm {
+        font-size: 12px;
+        min-height: 42px;
+        padding: 8px;
+      }
+      #arm {
+        min-width: 76px;
+      }
+      h1 {
+        font-size: 19px;
+        letter-spacing: 0;
+      }
+      #logbar {
+        margin: 0;
+      }
+      #logbar button {
+        min-height: 32px;
+      }
+      #log {
+        height: clamp(65px, 16svh, 165px);
+        font-size: 12px;
+        resize: none;
+      }
+      #mobileLog {
+        display: grid;
+        gap: 5px;
+      }
+      article {
+        margin-top: auto;
+        display: grid;
+        grid-template-columns: 47fr 53fr;
+        gap: 6px;
+        align-items: center;
+        background: white;
+        border-radius: 24px;
+        padding: 12px 8px;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      section {
+        background: none;
+        padding: 0;
+        box-shadow: none;
+      }
+      section h2,
+      section p:last-child,
+      footer small,
+      .shortcut {
+        display: none;
+      }
+      #pad,
+      #cross {
+        width: min(100%, 230px);
+        margin: 10px auto;
+        aspect-ratio: 1;
+      }
+      #cross {
+        grid-template-rows: repeat(3, 1fr);
+        gap: 3px;
+      }
+      #cross button {
+        padding: 0;
+        font-size: 21px;
+        border-radius: 12px;
+      }
+      #cross:not(.visible),
+      #pad.hidden {
+        display: none;
+      }
+      #switchPad {
+        display: block;
+        margin: 0 auto;
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+      #actions {
+        gap: 6px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #actions button {
+        font-size: clamp(11px, 3vw, 14px);
+        padding: 3px 0;
+        min-height: clamp(49px, 8.6svh, 72px);
+        border-radius: 18px;
+        box-shadow: 0 3px 0 #d7e2df;
+        color: #184342;
+      }
+      #actions button:nth-child(n + 7) {
+        background: #fff1ca;
+        border-color: #ead39a;
+        box-shadow: 0 3px 0 #e4d4a8;
+      }
+      #actions button.active {
+        background: #b9ef88;
+        transform: translateY(2px);
+        box-shadow: none;
+      }
+      #actions b {
+        font-size: 21px;
+        line-height: 1.25;
+      }
+      #motion {
+        font-size: 13px;
+      }
+      section p {
+        margin: 6px 0;
+      }
+      #stop {
+        margin: 0;
+        padding: 12px;
+        font-size: 18px;
+        min-height: 50px;
+        position: static;
+      }
+      footer {
+        margin: 0;
+        justify-content: center;
+      }
+      #install {
+        border: none;
+        background: transparent;
+        padding: 4px;
+      }
+      @media (max-height: 670px) {
+        #log {
+          height: 60px;
+        }
+        article {
+          padding: 6px;
+        }
+        #actions button {
+          min-height: 48px;
+        }
+        main {
+          gap: 5px;
+        }
+      }
+      @media (max-width: 355px) {
+        h1 {
+          font-size: 15px;
+        }
+        header {
+          gap: 3px;
+        }
+        #connect,
+        #sound {
+          padding: 5px;
+          font-size: 11px;
+        }
+      }
+    }
+    @media (max-width: 680px) {
+      #mobileLog {
+        flex: 1;
+        grid-template-rows: auto 1fr;
+      }
+      #log {
+        height: 100%;
+        min-height: 60px;
+        contain: size;
+      }
+      #pad {
+        touch-action: none;
+      }
+      #setup {
+        overflow-wrap: anywhere;
+      }
+    }
   </style>
   <main>
     <header>
@@ -315,9 +537,11 @@
       >
       <button id="arm" disabled>操作開始</button>
     </div>
+    <div id="mobileLog"></div>
     <article>
       <section>
         <h2>ジョイスティック</h2>
+        <button id="switchPad">十字キーに変更</button>
         <div id="pad">
           <span style="left: 50%; top: 11%">↑</span
           ><span style="left: 50%; top: 89%">↓</span
@@ -348,11 +572,15 @@
         ></textarea>
       </section>
     </article>
-    <button id="stop">■　停止　（スペースキー）</button>
+    <button id="stop">
+      ■　停止　<span class="shortcut">（スペースキー）</span>
+    </button>
     <footer>
+      <button id="install">ホーム画面に追加</button
+      ><span id="installHint" hidden></span>
       <small>電池を入れ、床に置いて電源を入れてください。</small
       ><small>本体の A または B でも停止</small>
     </footer>
   </main>
-  <script src="./panel.js?v=2"></script>
+  <script src="./panel.js?v=3"></script>
 </html>
