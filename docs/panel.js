@@ -35,7 +35,59 @@ let command = "S",
   pointer = null,
   muted = false;
 const keys = new Set();
+let startRequested = false;
+const logBox = byId("log");
+const startButton = byId("arm");
+let following = true;
+let pending = [];
+function log(direction, text) {
+  const now = new Date();
+  const time =
+    now.toTimeString().slice(0, 8) +
+    "." +
+    String(now.getMilliseconds()).padStart(3, "0");
+  pending.push(time + " " + direction + " " + text);
+}
+// 表示はまとめて更新し、Bluetooth の処理を妨げないようにする。
+setInterval(() => {
+  if (!pending.length) return;
+  const top = logBox.scrollTop;
+  const lines = logBox.value.split("\n").filter(Boolean).concat(pending);
+  pending = [];
+  logBox.value = lines.slice(-2000).join("\n");
+  logBox.scrollTop = following
+    ? logBox.scrollHeight
+    : Math.max(0, top - Math.max(0, lines.length - 2000) * 20.8);
+}, 150);
+byId("clear").onclick = () => {
+  pending = [];
+  logBox.value = "";
+};
+byId("follow").onclick = () => {
+  following = !following;
+  byId("follow").textContent = "自動追従 " + (following ? "ON" : "OFF");
+  byId("follow").setAttribute("aria-pressed", following);
+  if (following) logBox.scrollTop = logBox.scrollHeight;
+};
+function controls() {
+  pad.setAttribute("aria-disabled", !connected);
+  document
+    .querySelectorAll("#cross button,#actions button")
+    .forEach((button) => {
+      button.disabled = !connected;
+    });
+  byId("audioHint").textContent = muted
+    ? "音 OFF でも、声のボタンを押すと音が ON になります。"
+    : "効果音はフォロ本体から鳴ります。";
+}
+startButton.onclick = () => {
+  halt();
+  startRequested = true;
+  startButton.disabled = true;
+  log("操作", "操作開始");
+};
 function halt() {
+  startRequested = false;
   command = "S";
   keys.clear();
   pointer = null;
@@ -47,15 +99,20 @@ function halt() {
 }
 byId("sound").onclick = () => {
   muted = !muted;
+  controls();
+  log("操作", muted ? "音 OFF" : "音 ON");
   halt();
   byId("sound").textContent = muted ? "音 OFF" : "音 ON";
 };
 for (const [name, icon, steps] of actions) {
   const button = document.createElement("button");
+  button.dataset.voice = "VT".includes(steps[0]) ? "yes" : "no";
   button.innerHTML = "<b>" + icon + "</b>" + name;
   button.onclick = () => {
     halt();
-    if (!connected || (muted && "VT".includes(steps[0]))) return;
+    if (!connected) return;
+    if (muted && button.dataset.voice === "yes") byId("sound").click();
+    log("操作", name);
     playing = { steps, start: performance.now() };
     button.classList.add("active");
   };
@@ -98,6 +155,7 @@ function keyboard(event) {
     halt();
     return;
   }
+  if (event.target === logBox) return;
   if (!event.code.startsWith("Arrow") || !connected) return;
   event.preventDefault();
   if (event.repeat) return;
@@ -134,6 +192,7 @@ for (const [index, symbol] of [..."↖↑↗←■→↙↓↘"].entries()) {
       halt;
   byId("cross").append(button);
 }
+controls();
 const service = "a45f2000-1721-42d0-8c25-77874b6cc811";
 const connect = byId("connect");
 const tip = byId("tip");
@@ -151,6 +210,11 @@ function disconnect(message) {
   byId("status").textContent = "未接続";
   byId("motion").textContent = "停止";
   tip.textContent = message;
+  startButton.disabled = true;
+  startButton.textContent = "操作開始";
+  byId("setup").dataset.mode = "";
+  controls();
+  log("接続", message);
 }
 connect.onclick = async () => {
   if (device) return disconnect("切断しました。");
@@ -160,6 +224,7 @@ connect.onclick = async () => {
     return;
   }
   connect.disabled = true;
+  log("接続", "機器を選択中");
   const id = ++session;
   try {
     device = await navigator.bluetooth.requestDevice({
@@ -185,7 +250,9 @@ connect.onclick = async () => {
     if (id !== session) return;
     connect.disabled = false;
     connect.textContent = "切断";
-    let last = performance.now();
+    log("接続", device.name || "FOLO-1DC6");
+    let last = performance.now(),
+      requestedAt = 0;
     async function tick() {
       if (id !== session) return;
       const now = performance.now();
@@ -196,31 +263,53 @@ connect.onclick = async () => {
         if (!command) halt();
       }
       try {
-        const packet = encoder.encode(
-          command + (playing && !muted ? "1" : "0"),
+        const tx = startRequested
+          ? "A0"
+          : command + (playing && !muted ? "1" : "0");
+        startRequested = false;
+        if (tx === "A0") requestedAt = now;
+        const packet = encoder.encode(tx);
+        log(
+          "TX →",
+          tx +
+            " " +
+            (tx === "A0" ? "操作開始" : tx[0] === "S" ? "停止" : labels[tx[0]]),
         );
         await output.writeValueWithResponse(packet);
         const value = await input.readValue();
         if (id !== session) return;
-        const state = String.fromCharCode(value.getUint8(0));
-        connected = state in labels && state !== "!" && state !== "-";
-        if (!connected) halt();
-        byId("status").textContent = connected ? "● 接続中" : "● 接続済み";
-        byId("motion").textContent = labels[state] || "操作待ち";
-        tip.textContent =
-          state === "?"
-            ? "フォロ本体の A ボタンを一度押して離してください。"
-            : state === "!"
-              ? "停止中です。本体のボタンを離してください。"
-              : "十字キーを押している間だけ移動します。エモートはワンクリックで再生します。";
+        const state = new TextDecoder().decode(value);
+        const description =
+          state === "?" ? "操作開始待ち" : labels[state] || "不明な応答";
+        log("RX ←", state + " " + description);
+        connected =
+          Object.hasOwn(labels, state) && state !== "!" && state !== "-";
+        if (!connected && !startRequested) halt();
+        startButton.disabled = connected || startRequested;
+        startButton.textContent = connected ? "操作中" : "操作開始";
+        byId("setup").dataset.mode = connected ? "ready" : "waiting";
+        byId("status").textContent = connected ? "● 操作可能" : "● 接続済み";
+        byId("motion").textContent = description;
+        tip.textContent = connected
+          ? "方向キーは押している間だけ移動します。エモートはワンクリックで再生します。"
+          : state === "!"
+            ? "本体で停止しました。ボタンを離し、画面の「操作開始」を押してください。"
+            : "接続できました。右の「操作開始」を押してください。";
+        if (connected) requestedAt = 0;
+        if (state === "?" && requestedAt && now - requestedAt > 1200)
+          tip.textContent =
+            "操作開始の応答がありません。旧版の本体では A ボタンを押して離すか、本体を更新してください。";
+        controls();
         setTimeout(tick, 45);
-      } catch {
+      } catch (error) {
+        log("エラー", error.message);
         if (id === session)
           disconnect("通信が途切れました。もう一度接続してください。");
       }
     }
     tick();
   } catch (error) {
+    log("エラー", error.message);
     if (id === session)
       disconnect(
         error.name === "NotFoundError"

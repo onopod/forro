@@ -223,6 +223,83 @@
         padding: 8px;
       }
     }
+    section {
+      min-width: 0;
+    }
+    #setup {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: white;
+      line-height: 1.6;
+    }
+    #setup[data-mode="waiting"] {
+      background: #fff0c4;
+      color: #794700;
+      font-weight: 700;
+    }
+    #setup[data-mode="ready"] {
+      background: #d7f5dc;
+      color: #12513f;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      background: #f3f6f5;
+      border-color: #d4deda;
+    }
+    #pad[aria-disabled="true"] {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    #logbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0 7px;
+      flex-wrap: wrap;
+    }
+    #logbar strong {
+      margin-right: auto;
+      font-size: 15px;
+    }
+    #logbar button {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    #log {
+      display: block;
+      width: 100%;
+      height: 130px;
+      resize: vertical;
+      padding: 10px;
+      border: 0;
+      border-radius: 10px;
+      background: #112d30;
+      color: #caf3de;
+      font:
+        13px/1.6 Consolas,
+        monospace;
+    }
+    #actions button {
+      padding: 5px;
+      min-height: 54px;
+    }
+    #actions b {
+      font-size: 20px;
+    }
+    #arm {
+      flex: none;
+      background: #16634b;
+      color: white;
+      padding: 10px 20px;
+    }
+    #arm:disabled {
+      background: #53736b;
+    }
+    #setup {
+      gap: 10px;
+    }
   </style>
   <main>
     <header>
@@ -233,9 +310,10 @@
     </header>
     <div id="setup">
       <span id="tip"
-        >「Bluetooth 接続」を押して FOLO-1DC6 を選び、本体の A
-        ボタンを押してください。</span
+        >「Bluetooth 接続」で FOLO-1DC6
+        を選び、画面の「操作開始」を押してください。</span
       >
+      <button id="arm" disabled>操作開始</button>
     </div>
     <article>
       <section>
@@ -254,11 +332,20 @@
       <section>
         <h2>エモート</h2>
         <div id="actions"></div>
-        <p>
-          <small
-            >ハートとウインクは顔だけ変わります。<br />効果音はフォロ本体から鳴ります。</small
-          >
-        </p>
+        <p><small id="audioHint">効果音はフォロ本体から鳴ります。</small></p>
+        <div id="logbar">
+          <strong>通信ログ</strong>
+          <button id="follow" aria-pressed="true">自動追従 ON</button>
+          <button id="clear">クリア</button>
+        </div>
+        <textarea
+          id="log"
+          aria-label="通信ログ"
+          readonly
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="接続すると送信と受信の記録がここに表示されます。"
+        ></textarea>
       </section>
     </article>
     <button id="stop">■　停止　（スペースキー）</button>
@@ -267,5 +354,5 @@
       ><small>本体の A または B でも停止</small>
     </footer>
   </main>
-  <script src="./panel.js"></script>
+  <script src="./panel.js?v=2"></script>
 </html>
