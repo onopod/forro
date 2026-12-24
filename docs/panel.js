@@ -35,6 +35,7 @@ let command = "S",
   pointer = null,
   turnPointer = null,
   walk = 0,
+  steer = 0,
   turn = 0,
   muted = false;
 const keys = new Set();
@@ -76,11 +77,9 @@ function controls() {
   voice.update(connected, muted);
   byId("turnPad").setAttribute("aria-disabled", !connected);
   pad.setAttribute("aria-disabled", !connected);
-  document
-    .querySelectorAll("#actions button,#turnButtons button")
-    .forEach((button) => {
-      button.disabled = !connected;
-    });
+  document.querySelectorAll("#actions button").forEach((button) => {
+    button.disabled = !connected;
+  });
   byId("audioHint").textContent = muted
     ? "音 OFF でも、声のボタンを押すと音が ON になります。"
     : "効果音はフォロ本体から鳴ります。";
@@ -90,7 +89,7 @@ function halt() {
   command = "S";
   keys.clear();
   pointer = turnPointer = null;
-  walk = turn = 0;
+  walk = turn = steer = 0;
   byId("turnStick").style.left = "50%";
   playing = null;
   stick.style.left = stick.style.top = "50%";
@@ -119,30 +118,38 @@ for (const [name, icon, steps] of actions) {
   };
   byId("actions").append(button);
 }
-// Each thumb owns one axis. Releasing one leaves the other active.
+// 左は8方向。右を倒している間は、左の前後成分と右の回転を合成する。
 function combine() {
   const y =
     pointer !== null
       ? walk
       : Number(keys.has("ArrowDown")) - Number(keys.has("ArrowUp"));
-  const x =
-    turnPointer !== null
-      ? turn
+  const leftX =
+    pointer !== null
+      ? steer
       : Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
+  const x = turn || leftX;
   command = ["qFe", "LSR", "zBc"][y + 1][x + 1];
-  stick.style.top = 50 + 30 * y + "%";
-  byId("turnStick").style.left = 50 + 30 * x + "%";
+  const radius = 31 / Math.max(1, Math.hypot(leftX, y));
+  stick.style.left = 50 + leftX * radius + "%";
+  stick.style.top = 50 + y * radius + "%";
+  byId("turnStick").style.left = 50 + 31 * turn + "%";
 }
-function bindAxis(element, horizontal, fixed) {
+function bindAxis(element, horizontal) {
   function update(event) {
     if ((horizontal ? turnPointer : pointer) !== event.pointerId) return;
     const r = element.getBoundingClientRect();
-    const position = horizontal
-      ? (event.clientX - r.left) / r.width
-      : (event.clientY - r.top) / r.height;
-    const value = fixed ?? (position < 0.385 ? -1 : position > 0.615 ? 1 : 0);
-    if (horizontal) turn = value;
-    else walk = value;
+    const dx = ((event.clientX - r.left) * 2) / r.width - 1;
+    const dy = ((event.clientY - r.top) * 2) / r.height - 1;
+    if (horizontal) {
+      turn = Math.abs(dx) < 0.15 ? 0 : Math.sign(dx);
+    } else {
+      const angle =
+        (Math.round((Math.atan2(dy, dx) * 4) / Math.PI) * Math.PI) / 4;
+      const center = Math.hypot(dx, dy) < 0.23;
+      steer = center ? 0 : Math.round(Math.cos(angle));
+      walk = center ? 0 : Math.round(Math.sin(angle));
+    }
     combine();
   }
   element.onpointerdown = (event) => {
@@ -153,7 +160,7 @@ function bindAxis(element, horizontal, fixed) {
     element.setPointerCapture(event.pointerId);
     if (horizontal) turnPointer = event.pointerId;
     else pointer = event.pointerId;
-    if (fixed !== undefined) element.classList.add("active");
+
     update(event);
   };
   element.onpointermove = update;
@@ -167,7 +174,7 @@ function bindAxis(element, horizontal, fixed) {
           turn = 0;
         } else {
           pointer = null;
-          walk = 0;
+          walk = steer = 0;
         }
         element.classList.remove("active");
         combine();
@@ -175,8 +182,7 @@ function bindAxis(element, horizontal, fixed) {
 }
 bindAxis(pad, false);
 bindAxis(byId("turnPad"), true);
-bindAxis(byId("leftTurn"), true, -1);
-bindAxis(byId("rightTurn"), true, 1);
+
 function keyboard(event) {
   if (["Space", "Escape"].includes(event.code)) {
     event.preventDefault();
@@ -200,7 +206,7 @@ byId("stop").onpointerdown = byId("stop").onclick = halt;
 controls();
 const service = "a45f2000-1721-42d0-8c25-77874b6cc811";
 const connect = byId("connect");
-const tip = byId("tip");
+
 const encoder = new TextEncoder();
 let device,
   session = 0;
@@ -215,16 +221,17 @@ function disconnect(message) {
   connect.textContent = "Bluetooth 接続";
   byId("status").textContent = "未接続";
   byId("motion").textContent = "停止";
-  tip.textContent = message;
-  byId("setup").dataset.mode = "";
+
   controls();
   log("接続", message);
 }
 connect.onclick = async () => {
   if (device) return disconnect("切断しました。");
   if (!navigator.bluetooth) {
-    tip.textContent =
-      "Bluetooth に対応した Android 版 Chrome またはパソコンの Chrome・Edge で開いてください。";
+    log(
+      "接続",
+      "Android 版 Chrome またはパソコンの Chrome・Edge で開いてください。",
+    );
     return;
   }
   connect.disabled = true;
@@ -304,18 +311,15 @@ connect.onclick = async () => {
         connected =
           Object.hasOwn(labels, state) && state !== "!" && state !== "-";
         if (!connected) halt();
-        byId("setup").dataset.mode = connected ? "ready" : "waiting";
+
         byId("status").textContent = connected ? "● 操作可能" : "● 接続済み";
         byId("motion").textContent = description;
-        tip.textContent = connected
-          ? "左手で前後に移動、右手で体を左右に回転。両手で同時に操作できます。"
-          : state === "!"
-            ? "本体で停止しました。ボタンを離し、切断してから再接続してください。"
-            : "操作の準備中です。";
         if (connected) requestedAt = 0;
-        if (state === "?" && requestedAt && now - requestedAt > 1200)
-          tip.textContent =
-            "操作開始の応答がありません。旧版の本体では A ボタンを押して離すか、本体を更新してください。";
+        if (state === "!") byId("motion").textContent = "停止中・再接続";
+        if (state === "?" && requestedAt && now - requestedAt > 1200) {
+          log("接続", "応答待ちです。本体の電源と接続を確認してください。");
+          requestedAt = 0;
+        }
         controls();
         setTimeout(tick, 45);
       } catch (error) {
