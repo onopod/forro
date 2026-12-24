@@ -38,9 +38,9 @@ let command = "S",
   turn = 0,
   muted = false;
 const keys = new Set();
-let startRequested = false;
+
 const logBox = byId("log");
-const startButton = byId("arm");
+
 let following = true;
 let pending = [];
 function log(direction, text) {
@@ -76,7 +76,7 @@ function controls() {
   byId("turnPad").setAttribute("aria-disabled", !connected);
   pad.setAttribute("aria-disabled", !connected);
   document
-    .querySelectorAll("#cross button,#actions button,#turnButtons button")
+    .querySelectorAll("#actions button,#turnButtons button")
     .forEach((button) => {
       button.disabled = !connected;
     });
@@ -84,14 +84,7 @@ function controls() {
     ? "音 OFF でも、声のボタンを押すと音が ON になります。"
     : "効果音はフォロ本体から鳴ります。";
 }
-startButton.onclick = () => {
-  halt();
-  startRequested = true;
-  startButton.disabled = true;
-  log("操作", "操作開始");
-};
 function halt() {
-  startRequested = false;
   command = "S";
   keys.clear();
   pointer = turnPointer = null;
@@ -202,36 +195,6 @@ window.onkeydown = window.onkeyup = keyboard;
 window.onblur = halt;
 document.onvisibilitychange = halt;
 byId("stop").onpointerdown = byId("stop").onclick = halt;
-for (const [index, symbol] of [..."↖↑↗←■→↙↓↘"].entries()) {
-  const key = "qFeLSRzBc"[index];
-  const button = document.createElement("button");
-  button.textContent = symbol;
-  button.setAttribute("aria-label", key === "S" ? "停止" : labels[key]);
-  const x = (index % 3) - 1,
-    y = Math.floor(index / 3) - 1;
-  if (!x && !y) button.onpointerdown = halt;
-  else if (!x || !y) bindAxis(button, !!x, x || y);
-  else {
-    button.onpointerdown = (event) => {
-      if (!connected || pointer !== null || turnPointer !== null) return;
-      if (playing) halt();
-      button.setPointerCapture(event.pointerId);
-      pointer = turnPointer = event.pointerId;
-      walk = y;
-      turn = x;
-      button.classList.add("active");
-      combine();
-    };
-    button.onlostpointercapture =
-      button.onpointerup =
-      button.onpointercancel =
-        (event) => {
-          if (pointer === event.pointerId && turnPointer === event.pointerId)
-            halt();
-        };
-  }
-  byId("cross").append(button);
-}
 controls();
 const service = "a45f2000-1721-42d0-8c25-77874b6cc811";
 const connect = byId("connect");
@@ -250,8 +213,6 @@ function disconnect(message) {
   byId("status").textContent = "未接続";
   byId("motion").textContent = "停止";
   tip.textContent = message;
-  startButton.disabled = true;
-  startButton.textContent = "操作開始";
   byId("setup").dataset.mode = "";
   controls();
   log("接続", message);
@@ -291,6 +252,7 @@ connect.onclick = async () => {
     connect.disabled = false;
     connect.textContent = "切断";
     log("接続", device.name || "FOLO-1DC6");
+    let startRequested = true;
     let last = performance.now(),
       requestedAt = 0;
     async function tick() {
@@ -306,8 +268,10 @@ connect.onclick = async () => {
         const tx = startRequested
           ? "A0"
           : command + (playing && !muted ? "1" : "0");
-        startRequested = false;
-        if (tx === "A0") requestedAt = now;
+        if (tx === "A0") {
+          startRequested = false;
+          requestedAt = now;
+        }
         const packet = encoder.encode(tx);
         log(
           "TX →",
@@ -324,17 +288,15 @@ connect.onclick = async () => {
         log("RX ←", state + " " + description);
         connected =
           Object.hasOwn(labels, state) && state !== "!" && state !== "-";
-        if (!connected && !startRequested) halt();
-        startButton.disabled = connected || startRequested;
-        startButton.textContent = connected ? "操作中" : "操作開始";
+        if (!connected) halt();
         byId("setup").dataset.mode = connected ? "ready" : "waiting";
         byId("status").textContent = connected ? "● 操作可能" : "● 接続済み";
         byId("motion").textContent = description;
         tip.textContent = connected
           ? "左手で前後に移動、右手で体を左右に回転。両手で同時に操作できます。"
           : state === "!"
-            ? "本体で停止しました。ボタンを離し、画面の「操作開始」を押してください。"
-            : "接続できました。右の「操作開始」を押してください。";
+            ? "本体で停止しました。ボタンを離し、切断してから再接続してください。"
+            : "操作の準備中です。";
         if (connected) requestedAt = 0;
         if (state === "?" && requestedAt && now - requestedAt > 1200)
           tip.textContent =
@@ -373,12 +335,6 @@ function placeLog() {
 }
 placeLog();
 portrait.addEventListener("change", placeLog);
-byId("switchPad").onclick = () => {
-  halt();
-  const cross = byId("cross").classList.toggle("visible");
-  pad.classList.toggle("hidden", cross);
-  byId("switchPad").textContent = cross ? "スティックに変更" : "十字キーに変更";
-};
 const install = byId("install");
 const hint = byId("installHint");
 let installEvent;
